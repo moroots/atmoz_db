@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dataset Catalog</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--muted:#6b7280;--accent:#2563eb;--success:#16a34a}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0;background:var(--bg);color:#0f172a}
+    .container{max-width:980px;margin:32px auto;padding:24px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{margin:0;font-size:1.25rem}
+    .card{background:var(--card);padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    .upload-area{border:2px dashed #e6e9ef;border-radius:8px;padding:18px;display:flex;gap:16px;align-items:center}
+    .upload-left{flex:1}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    .btn.secondary{background:#e6eefc;color:var(--accent)}
+    #fileList{margin-top:8px;color:var(--muted);font-size:0.95rem;max-height:160px;overflow:auto;white-space:normal;padding:6px;border-radius:6px}
+    table{width:100%;border-collapse:collapse;margin-top:18px}
+    th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eef2f6}
+    th{font-weight:600;color:#334155;font-size:0.9rem}
+    tr:nth-child(even) td{background:#fbfdff}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:0.8rem;color:#fff}
+    .badge.staged{background:#0ea5a0}
+    .badge.processing{background:#f59e0b}
+    .badge.ready{background:var(--success)}
+    .muted{color:var(--muted)}
+    .progress{height:8px;background:#eef2f6;border-radius:6px;overflow:hidden;margin-top:8px}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7c3aed);width:0%}
+    footer{margin-top:20px;font-size:0.9rem;color:var(--muted)}
+    @media(max-width:640px){.upload-area{flex-direction:column;align-items:stretch}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Dataset Catalog</h1>
+      <div class="muted">Simple staging dashboard</div>
+    </header>
+
+    <section class="card">
+      <div class="upload-area" id="dropArea">
+        <div class="upload-left">
+          <strong>Upload files</strong>
+          <div class="muted">Drag &amp; drop files here or use the button to select multiple files.</div>
+          <div id="fileList" class="muted">No files selected.</div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="globalCategory" placeholder="Category (required to organize)" style="padding:8px;border:1px solid #e6e9ef;border-radius:6px;min-width:180px" />
+            <input id="globalDescription" placeholder="Description (applies to all)" style="padding:8px;border:1px solid #e6e9ef;border-radius:6px;flex:1;min-width:220px" />
+            <input id="globalTags" placeholder="Tags (comma separated)" style="padding:8px;border:1px solid #e6e9ef;border-radius:6px;min-width:180px" />
+          </div>
+          <div class="progress" id="uploadProgress" style="display:none"><i></i></div>
+        </div>
+
+        <div class="controls">
+          <input type="file" id="fileInput" multiple style="display:none" />
+          <button class="btn secondary" id="chooseBtn">Choose files</button>
+          <button class="btn" id="uploadBtn" disabled>Upload</button>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin-top:18px" class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <strong>Staged datasets</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn secondary" id="refreshBtn">Refresh</button>
+          <button class="btn secondary" id="bulkEditToggle">Bulk Edit</button>
+        </div>
+      </div>
+      <div id="fetchError" style="color:#b91c1c;margin-bottom:8px;display:none"></div>
+      <div id="bulkForm" style="display:none;margin-bottom:12px;padding:10px;border:1px solid #eef2f6;border-radius:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="bulkTitle" placeholder="Title to apply (leave empty to skip)" style="flex:1;min-width:180px;padding:8px;border:1px solid #e6e9ef;border-radius:6px" />
+          <input id="bulkDesc" placeholder="Description to apply" style="flex:2;min-width:240px;padding:8px;border:1px solid #e6e9ef;border-radius:6px" />
+          <input id="bulkTags" placeholder="Tags (comma separated)" style="flex:1;min-width:180px;padding:8px;border:1px solid #e6e9ef;border-radius:6px" />
+          <button class="btn" id="applyBulk">Apply to selected</button>
+        </div>
+      </div>
+      <div style="overflow:auto">
+        <table aria-live="polite">
+          <thead>
+            <tr>
+              <th style="width:4%"><input type="checkbox" id="selectAll" /></th>
+              <th style="width:6%">ID</th>
+              <th>Name</th>
+              <th style="width:18%">Size</th>
+              <th style="width:12%">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>Local demo: files are saved to the directory <span class="muted">/data/staging</span></footer>
+  </div>
+
+  <script>
+    const input = document.getElementById('fileInput');
+    const chooseBtn = document.getElementById('chooseBtn');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileList = document.getElementById('fileList');
+    const dropArea = document.getElementById('dropArea');
+    const progressBar = document.getElementById('uploadProgress');
+    const progressInner = progressBar.querySelector('i');
+
+    let filesToUpload = [];
+
+    chooseBtn.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => setFiles(input.files));
+
+    ;['dragenter','dragover'].forEach(ev => dropArea.addEventListener(ev, e => { e.preventDefault(); dropArea.style.borderColor='#c6d2ff' }))
+    ;['dragleave','drop'].forEach(ev => dropArea.addEventListener(ev, e => { e.preventDefault(); dropArea.style.borderColor=''; }))
+    dropArea.addEventListener('drop', (e) => { setFiles(e.dataTransfer.files); });
+
+    function setFiles(list){
+      filesToUpload = Array.from(list || []);
+      const metaArea = document.getElementById('metaArea');
+      if(metaArea) metaArea.innerHTML = '';
+
+      if(filesToUpload.length){
+        fileList.textContent = filesToUpload.map(f => `${f.name} (${f.size} bytes)`).join(', ');
+        uploadBtn.disabled = false;
+      } else {
+        fileList.textContent = 'No files selected.';
+        uploadBtn.disabled = true;
+      }
+    }
+
+    
+    // load datasets from server and render the table
+    async function loadTable(){
+      const errEl = document.getElementById('fetchError');
+      try{
+        errEl.style.display = 'none';
+        const res = await fetch('/datasets');
+        if(!res.ok){
+          const text = await res.text();
+          throw new Error(`Status ${res.status}: ${text}`);
+        }
+        const data = await res.json();
+        const body = document.getElementById('tableBody');
+        body.innerHTML = '';
+        if(!data || !data.length){
+          body.innerHTML = '<tr><td colspan="5" class="muted">No datasets found.</td></tr>';
+          return;
+        }
+        for(const row of data){
+          const tr = document.createElement('tr');
+          const size = Number(row.size).toLocaleString();
+          const statusClass = (row.status||'').toLowerCase();
+          const statusText = row.status || '';
+          const title = row.title || '';
+          const desc = row.description || '';
+          const tags = row.tags || '';
+
+          tr.innerHTML = `
+            <td><input type="checkbox" class="rowSelect" data-id="${row.id}" /></td>
+            <td>${row.id}</td>
+            <td>
+              <div style="font-weight:600">${row.name}</div>
+              ${title ? `<div style="font-size:0.9rem;color:#475569">${title}</div>` : ''}
+              ${desc ? `<div style="font-size:0.85rem;color:#6b7280">${desc}</div>` : ''}
+              ${tags ? `<div style="font-size:0.8rem;color:#94a3b8">Tags: ${tags}</div>` : ''}
+            </td>
+            <td>${size}</td>
+            <td><span class="badge ${statusClass}">${statusText}</span></td>
+          `;
+          body.appendChild(tr);
+        }
+      }catch(e){
+        console.error(e);
+        errEl.textContent = 'Failed to load datasets: ' + e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    uploadBtn.addEventListener('click', () => upload(filesToUpload));
+
+    function upload(files){
+      if(!files.length) return;
+      uploadBtn.disabled = true;
+      chooseBtn.disabled = true;
+      progressBar.style.display = 'block';
+      progressInner.style.width = '0%';
+
+      // ensure category provided (optional: allow none)
+      const category = document.getElementById('globalCategory').value.trim();
+      const description = document.getElementById('globalDescription').value.trim();
+      const tags = document.getElementById('globalTags').value.trim();
+
+      const form = new FormData();
+      for(const f of files) form.append('files', f);
+      if(category) form.append('category', category);
+      if(description) form.append('description', description);
+      if(tags) form.append('tags', tags);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload');
+      xhr.upload.onprogress = (ev) => {
+        if(ev.lengthComputable){
+          const pct = Math.round((ev.loaded/ev.total)*100);
+          progressInner.style.width = pct + '%';
+        }
+      };
+      xhr.onload = () => {
+        progressInner.style.width = '100%';
+        setTimeout(() => { progressBar.style.display='none'; progressInner.style.width='0%'; }, 600);
+        filesToUpload = [];
+        input.value = '';
+        fileList.textContent = 'No files selected.';
+        uploadBtn.disabled = true;
+        chooseBtn.disabled = false;
+        loadTable();
+      };
+      xhr.onerror = () => { alert('Upload failed'); uploadBtn.disabled=false; chooseBtn.disabled=false; progressBar.style.display='none'; };
+      xhr.send(form);
+    }
+
+    async function upload(files){
+      if(!files.length) return;
+      uploadBtn.disabled = true;
+      chooseBtn.disabled = true;
+      progressBar.style.display = 'block';
+      progressInner.style.width = '0%';
+
+      const category = document.getElementById('globalCategory').value.trim();
+      const description = document.getElementById('globalDescription').value.trim();
+      const tags = document.getElementById('globalTags').value.trim();
+
+      // Upload in sequential batches to avoid huge multipart requests
+      const batchSize = 10; // tweak as needed
+      let insertedTotal = 0;
+      let skippedTotal = 0;
+
+      for(let i=0;i<files.length;i+=batchSize){
+        const batch = files.slice(i, i+batchSize);
+        const form = new FormData();
+        for(const f of batch) form.append('files', f);
+        if(category) form.append('category', category);
+        if(description) form.append('description', description);
+        if(tags) form.append('tags', tags);
+
+        try{
+          const res = await fetch('/upload', { method: 'POST', body: form });
+          if(!res.ok){
+            const txt = await res.text();
+            throw new Error(`Batch upload failed: ${res.status} ${txt}`);
+          }
+          const body = await res.json();
+          insertedTotal += (body.inserted_ids || []).length;
+          skippedTotal += (body.skipped_ids || []).length;
+        }catch(err){
+          alert('Upload failed: ' + err.message);
+          uploadBtn.disabled = false;
+          chooseBtn.disabled = false;
+          progressBar.style.display = 'none';
+          return;
+        }
+
+        // update progress based on batches completed
+        const pct = Math.round(((i+batch.length)/files.length)*100);
+        progressInner.style.width = pct + '%';
+      }
+
+      progressInner.style.width = '100%';
+      setTimeout(() => { progressBar.style.display='none'; progressInner.style.width='0%'; }, 600);
+      filesToUpload = [];
+      input.value = '';
+      fileList.textContent = 'No files selected.';
+      uploadBtn.disabled = true;
+      chooseBtn.disabled = false;
+      loadTable();
+
+      // show summary
+      if(insertedTotal || skippedTotal){
+        alert(`Upload complete. Inserted: ${insertedTotal}, Skipped: ${skippedTotal}`);
+      }
+    }
+    const applyBulk = document.getElementById('applyBulk');
+    const selectAll = document.getElementById('selectAll');
+    const bulkToggle = document.getElementById('bulkEditToggle');
+    const bulkForm = document.getElementById('bulkForm');
+
+    bulkToggle.addEventListener('click', () => { bulkForm.style.display = bulkForm.style.display === 'none' ? 'block' : 'none'; });
+
+    selectAll.addEventListener('change', (e) => {
+      document.querySelectorAll('.rowSelect').forEach(cb => cb.checked = e.target.checked);
+    });
+
+    function getSelectedIds(){
+      return Array.from(document.querySelectorAll('.rowSelect:checked')).map(el => Number(el.dataset.id));
+    }
+
+    applyBulk.addEventListener('click', async () => {
+      const ids = getSelectedIds();
+      if(!ids.length){ alert('Select at least one row'); return; }
+      const metadata = {};
+      const t = document.getElementById('bulkTitle').value.trim();
+      const d = document.getElementById('bulkDesc').value.trim();
+      const g = document.getElementById('bulkTags').value.trim();
+      if(t) metadata.title = t;
+      if(d) metadata.description = d;
+      if(g) metadata.tags = g;
+      if(Object.keys(metadata).length === 0){ alert('Enter at least one metadata field to apply'); return; }
+
+      const res = await fetch('/datasets/metadata', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ ids, metadata })
+      });
+      if(res.ok){
+        loadTable();
+      }else{
+        alert('Bulk update failed');
+      }
+    });
+    document.getElementById('refreshBtn').addEventListener('click', loadTable);
+    loadTable();
+  </script>
+</body>
+</html>
