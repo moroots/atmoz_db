@@ -17,5 +17,14 @@ blocked_on: null
 - [ ] Reconcile catalog_app/ (FastAPI upload/staging/search prototype) with CLAUDE.md §3, which
       calls a local web dashboard out of scope for MVP — currently kept running in parallel
       per explicit user decision, not resolved as a design matter
+- [ ] Fix the `atmoz-vault` console script — pyproject.toml has no [build-system] table, so the
+      project is never actually built/installed and the [project.scripts] entry point silently
+      doesn't exist (`uv run atmoz-vault` fails with "Permission denied"). CLI only currently
+      reachable via `python -m atmoz_vault.cli`, which is not what §9 documents
+- [ ] Write a test suite — there is currently none, for either atmoz_vault/ or catalog_app/
+- [ ] Write real README.md content and add a LICENSE file — both required for the PyPI /
+      open-source release described in CLAUDE.md §2-3, and README.md is currently empty
+- [ ] Decide fate of root-level main.py — vestigial `uv init` template file ("Hello from
+      atmoz-vault!"), now that atmoz_vault/ is the real package; likely dead code to remove
 
 ## Blocked
